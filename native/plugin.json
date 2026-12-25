@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "apiVersion": 1,
+  "id": "org.vofelo.google",
+  "version": "1.0.0",
+  "name": "Google Translate",
+  "kind": "translate",
+  "runtime": "js",
+  "entry": "main.js",
+  "permissions": {
+    "origins": [
+      "https://translate.google.com"
+    ]
+  },
+  "settings": []
+}
