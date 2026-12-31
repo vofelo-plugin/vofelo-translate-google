@@ -55,13 +55,28 @@ function examples(data) {
     return [...items];
 }
 
+function senses(data) {
+    const groups = [];
+    for (const group of Array.isArray(data?.[1]) ? data[1] : []) {
+        if (!Array.isArray(group)) continue;
+        const terms = Array.isArray(group[1]) ? group[1] : [];
+        const alternatives = Array.isArray(group[2]) ? group[2].map(item => Array.isArray(item) ? item[0] : null) : [];
+        const meanings = [...new Set([...terms, ...alternatives]
+            .filter(item => typeof item === "string").map(item => item.trim())
+            .filter(item => item && item.length <= 256))].slice(0, 6);
+        if (meanings.length) groups.push({ partOfSpeech: typeof group[0] === "string" ? group[0].trim() : "", meanings });
+        if (groups.length === 6) break;
+    }
+    return groups;
+}
+
 export async function translate(ctx, input) {
     if (!input.text.trim() || !input.from || !input.to || input.to === "auto") {
         throw Error("Invalid translation request");
     }
     const word = input.text.trim();
     const single = word.length <= 96 && /^[\p{L}\p{M}]+(?:['’‐‑-][\p{L}\p{M}]+)*$/u.test(word);
-    const extra = single ? "&dt=rm&dt=ex&dt=md&hl=" + encodeURIComponent(input.to) : "";
+    const extra = single ? "&dt=rm&dt=ex&dt=md&dt=bd&hl=" + encodeURIComponent(input.to) : "";
     const prefix = "https://translate.google.com/translate_a/single?client=gtx&dt=t" + extra +
         "&sl=" + encodeURIComponent(input.from) + "&tl=" + encodeURIComponent(input.to) + "&q=";
     const chunks = splitText(single ? word : input.text, Math.min(6000, 8191 - prefix.length));
@@ -72,7 +87,13 @@ export async function translate(ctx, input) {
             result.text += translatedSegments(data, single ? result : null);
             if (single) {
                 const lines = examples(data);
-                if (lines.length) result.examples = lines;
+                if (lines.length) {
+                    result.examples = lines;
+                    result.sentences = lines.map(source => ({ source }));
+                }
+                if (result.phonetic) result.pronunciations = [{ symbol: result.phonetic }];
+                const groups = senses(data);
+                if (groups.length) result.senses = groups;
             }
             if (!result.detectedLanguage && typeof data?.[2] === "string") result.detectedLanguage = data[2];
         }
